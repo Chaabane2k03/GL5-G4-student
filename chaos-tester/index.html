@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chaos tester GL5-G4</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--ok:#15803d;--ko:#b91c1c;--run:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#111a2e;--ink:#e5e7eb;--mute:#94a3b8;--line:#223052;--ok:#4ade80;--ko:#f87171;--run:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;padding:24px 16px}
+main{max-width:900px;margin:auto}h1{font-size:24px;margin:0 0 4px}p.sub{color:var(--mute);margin:0 0 16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+button{background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:wait}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.t{font-weight:600}
+.exp{color:var(--mute);font-size:13px}.badge{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.pass .badge{color:var(--ok);border-color:var(--ok)}.fail .badge{color:var(--ko);border-color:var(--ko)}.running .badge{color:var(--run);border-color:var(--run)}
+pre{margin:10px 0 0;padding:10px;background:var(--bg);border-radius:8px;font:12.5px/1.5 ui-monospace,monospace;white-space:pre-wrap;display:none}
+.card.has pre{display:block}.verdict{margin-top:8px;font-size:14px}.pass .verdict{color:var(--ok)}.fail .verdict{color:var(--ko)}
+label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+</style></head><body><main>
+<h1>Tests de résilience</h1>
+<p class="sub">Chaque scénario coupe vraiment un conteneur Docker, observe la réaction, puis remet tout en marche.</p>
+<div class="bar"><button id="all">Tout lancer</button><button class="alt" id="sel">Lancer la sélection</button><span id="sum" class="exp"></span></div>
+<div id="list"></div>
+<script>
+const list=document.getElementById('list'),sum=document.getElementById('sum');let busy=false;
+fetch('/api/scenarios').then(r=>r.json()).then(sc=>{sc.forEach(s=>{const d=document.createElement('div');d.className='card';d.id=s.id;
+d.innerHTML=`<div class="head"><div><label><input type="checkbox" value="${s.id}"><span class="t">${s.title}</span></label><div class="exp">Attendu : ${s.expect}</div></div><span class="badge">en attente</span></div><div class="verdict"></div><pre></pre>`;list.appendChild(d)})});
+function run(ids){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
+document.querySelectorAll('.card').forEach(c=>{if(!ids.length||ids.includes(c.id)){c.className='card';c.querySelector('pre').textContent='';c.querySelector('.verdict').textContent='';c.querySelector('.badge').textContent='en attente'}});
+const es=new EventSource('/api/run?ids='+ids.join(','));
+es.onmessage=e=>{const m=JSON.parse(e.data);const c=document.getElementById(m.id);
+if(m.type==='start'){c.className='card running has';c.querySelector('.badge').textContent='en cours…'}
+if(m.type==='log'){const p=c.querySelector('pre');p.textContent+=m.msg+'\n'}
+if(m.type==='end'){c.className='card has '+(m.ok?'pass':'fail');c.querySelector('.badge').textContent=(m.ok?'RÉUSSI':'ÉCART')+' · '+Math.round(m.ms/1000)+' s';c.querySelector('.verdict').textContent=m.msg}
+if(m.type==='done'){es.close();busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);
+const p=document.querySelectorAll('.pass').length,f=document.querySelectorAll('.fail').length;sum.textContent=p+' réussis · '+f+' écart(s)'}};
+es.onerror=()=>{es.close();busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+document.getElementById('all').onclick=()=>run([]);
+document.getElementById('sel').onclick=()=>run([...document.querySelectorAll('input:checked')].map(i=>i.value));
+</script></main></body></html>

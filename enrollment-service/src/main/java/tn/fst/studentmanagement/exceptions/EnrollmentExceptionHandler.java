@@ -22,4 +22,8 @@ public class EnrollmentExceptionHandler {
     public ProblemDetail handleEnrollmentNotFound(EnrollmentNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
+        @ExceptionHandler(DependencyUnavailableException.class)
+    public ProblemDetail handleDependencyUnavailable(DependencyUnavailableException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
 }

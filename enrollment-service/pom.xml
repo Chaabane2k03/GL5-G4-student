@@ -63,6 +63,10 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot4</artifactId>
+        </dependency>
+        <dependency>
             <!-- Instruments every Feign call: creates a CLIENT span and propagates the
                  W3C trace context (traceparent) to the called service. Spring Cloud
                  OpenFeign only activates this when feign.micrometer is on the classpath,

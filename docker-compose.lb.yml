@@ -1,0 +1,32 @@
+services:
+  course-service-2:
+    image: gl5-g4-course-service:local
+    container_name: gl5-course-service-2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      course-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    env_file:
+      - path: ./config-server/.env
+        format: raw
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URL: http://config-server:8071
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      AXON_AXONSERVER_SERVERS: axon-server:8124
+      SPRING_AXON_AXONSERVER_SERVERS: axon-server:8124
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      AXON_SERIALIZER_GENERAL: jackson
+      AXON_SERIALIZER_EVENTS: jackson
+      AXON_SERIALIZER_MESSAGES: jackson
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    ports:
+      - "8094:8084"
+    networks:
+      - gl5-net
+    restart: unless-stopped

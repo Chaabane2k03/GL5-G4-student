@@ -17,6 +17,8 @@ import tn.fst.studentmanagement.integration.OutboxEvent;
 import tn.fst.studentmanagement.integration.OutboxEventRepository;
 import tn.fst.studentmanagement.integration.RabbitMQConfig;
 import tn.fst.studentmanagement.repositories.EnrollmentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.util.function.Consumer ;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -31,21 +33,35 @@ import java.util.UUID;
 public class EnrollmentCommandService {
 
     private final EnrollmentRepository enrollmentRepository;
-    private final StudentClient studentClient;
-    private final CourseClient courseClient;
+    private final Consumer<Long> studentLookup;
+    private final Consumer<Long> courseLookup;
     private final OutboxEventRepository outboxRepository;
     private final ObjectMapper objectMapper;
     private final boolean eventsEnabled;
+
+        @Autowired
+    public EnrollmentCommandService(EnrollmentRepository enrollmentRepository,
+                                    ReferenceLookupService lookupService,
+                                    OutboxEventRepository outboxRepository,
+                                    ObjectMapper objectMapper,
+                                    @Value("${enrollment.events.enabled:false}") boolean eventsEnabled) {
+        this.enrollmentRepository = enrollmentRepository;
+        this.studentLookup = lookupService::getStudent;
+        this.courseLookup = lookupService::getCourse;
+        this.outboxRepository = outboxRepository;
+        this.objectMapper = objectMapper;
+        this.eventsEnabled = eventsEnabled;
+    }
 
     public EnrollmentCommandService(EnrollmentRepository enrollmentRepository,
                                     StudentClient studentClient,
                                     CourseClient courseClient,
                                     OutboxEventRepository outboxRepository,
                                     ObjectMapper objectMapper,
-                                    @Value("${enrollment.events.enabled:false}") boolean eventsEnabled) {
+                                    boolean eventsEnabled) {
         this.enrollmentRepository = enrollmentRepository;
-        this.studentClient = studentClient;
-        this.courseClient = courseClient;
+        this.studentLookup = studentClient::getStudent;
+        this.courseLookup = courseClient::getCourse;
         this.outboxRepository = outboxRepository;
         this.objectMapper = objectMapper;
         this.eventsEnabled = eventsEnabled;
@@ -120,14 +136,14 @@ public class EnrollmentCommandService {
     private void validateReferences(Long studentId, Long courseId) {
         if (studentId != null) {
             try {
-                studentClient.getStudent(studentId);
+                studentLookup.accept(studentId);
             } catch (FeignException.NotFound ex) {
                 throw new StudentNotFoundException(studentId);
             }
         }
         if (courseId != null) {
             try {
-                courseClient.getCourse(courseId);
+                courseLookup.accept(courseId);
             } catch (FeignException.NotFound ex) {
                 throw new CourseNotFoundException(courseId);
             }
